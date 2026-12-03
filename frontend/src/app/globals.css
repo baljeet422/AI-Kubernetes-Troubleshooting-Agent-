@@ -1,0 +1,56 @@
+@import "tailwindcss";
+
+/*
+ * Brand theme: navy blue + sage green.
+ *
+ *   navy  - headers, primary buttons, headings, code blocks   (navy-900 / navy-950 are the base)
+ *   sage  - accents, selected states, success, highlights      (sage-300 is the base swatch)
+ *
+ * Red and amber are kept for errors and warnings so problems still stand out.
+ * Use these names in components (bg-navy-800, text-sage-700, ...) instead of raw colours.
+ */
+@theme {
+  --color-navy-50: #eef2f8;
+  --color-navy-100: #d9e1ee;
+  --color-navy-200: #b3c2db;
+  --color-navy-300: #8aa0c4;
+  --color-navy-400: #5f7aa8;
+  --color-navy-500: #3f5c8e;
+  --color-navy-600: #2b4775;
+  --color-navy-700: #1f3860;
+  --color-navy-800: #162b4d;
+  --color-navy-900: #0f1f3a;
+  --color-navy-950: #091428;
+
+  --color-sage-50: #f3f7f2;
+  --color-sage-100: #e4ede2;
+  --color-sage-200: #cbdcc8;
+  --color-sage-300: #a9c4a6;
+  --color-sage-400: #8cae89;
+  --color-sage-500: #6f9370;
+  --color-sage-600: #587758;
+  --color-sage-700: #465f47;
+  --color-sage-800: #384c3a;
+  --color-sage-900: #2e3e30;
+}
+
+@theme inline {
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+}
+
+body {
+  color: var(--color-navy-900);
+  background-color: var(--color-sage-50);
+}
+
+::selection {
+  background: var(--color-sage-300);
+  color: var(--color-navy-950);
+}
+
+/* Slim scrollbars that match the theme (long evidence/JSON panels scroll a lot) */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-sage-300) transparent;
+}

@@ -1,0 +1,48 @@
+# Scenario 4 - Service selector does not match the pod labels
+# Pods are labelled app=checkout, the Service selects app=checkout-svc.
+# Expected diagnosis:
+#   Root Cause: service selector does not match pod labels
+#   Fix:        update the service selector (kubectl patch service checkout ...)
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: checkout
+  namespace: ai-agent-demo
+  labels:
+    app: checkout
+    scenario: service-selector-mismatch
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: checkout
+  template:
+    metadata:
+      labels:
+        app: checkout
+    spec:
+      containers:
+        - name: checkout
+          image: nginx:1.27-alpine
+          ports:
+            - containerPort: 80
+          readinessProbe:
+            httpGet: { path: /, port: 80 }
+            periodSeconds: 5
+          resources:
+            requests: { cpu: 10m, memory: 16Mi }
+            limits: { cpu: 100m, memory: 64Mi }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: checkout
+  namespace: ai-agent-demo
+  labels:
+    scenario: service-selector-mismatch
+spec:
+  selector:
+    app: checkout-svc   # <- wrong label on purpose
+  ports:
+    - port: 80
+      targetPort: 80

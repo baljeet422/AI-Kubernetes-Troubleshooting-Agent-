@@ -1,0 +1,41 @@
+# Scenario 1 - CrashLoopBackOff caused by a missing environment variable
+# Expected diagnosis:
+#   Root Cause: DATABASE_URL environment variable missing
+#   Fix:        add the missing secret/configmap value (kubectl create secret ... / kubectl set env ...)
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: payment-service
+  namespace: ai-agent-demo
+  labels:
+    app: payment-service
+    scenario: crashloop-missing-env
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: payment-service
+  template:
+    metadata:
+      labels:
+        app: payment-service
+    spec:
+      containers:
+        - name: payment
+          image: busybox:1.36
+          command: ["sh", "-c"]
+          args:
+            - |
+              echo "INFO Starting payment-service v1.4"
+              if [ -z "$DATABASE_URL" ]; then
+                echo "ERROR Required environment variable DATABASE_URL is not set"
+                echo "FATAL payment-service failed to start"
+                exit 1
+              fi
+              echo "INFO connected to database"; sleep 3600
+          env:
+            - name: PORT
+              value: "8080"
+          resources:
+            requests: { cpu: 10m, memory: 16Mi }
+            limits: { cpu: 100m, memory: 64Mi }

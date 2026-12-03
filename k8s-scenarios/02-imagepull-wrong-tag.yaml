@@ -1,0 +1,31 @@
+# Scenario 2 - ImagePullBackOff caused by a wrong image tag
+# Expected diagnosis:
+#   Root Cause: invalid image tag nginx:1.99.99-doesnotexist
+#   Fix:        update the deployment image (kubectl set image ...)
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: catalog-service
+  namespace: ai-agent-demo
+  labels:
+    app: catalog-service
+    scenario: imagepull-wrong-tag
+spec:
+  replicas: 1
+  progressDeadlineSeconds: 120
+  selector:
+    matchLabels:
+      app: catalog-service
+  template:
+    metadata:
+      labels:
+        app: catalog-service
+    spec:
+      containers:
+        - name: catalog
+          image: nginx:1.99.99-doesnotexist
+          ports:
+            - containerPort: 80
+          resources:
+            requests: { cpu: 10m, memory: 16Mi }
+            limits: { cpu: 100m, memory: 64Mi }

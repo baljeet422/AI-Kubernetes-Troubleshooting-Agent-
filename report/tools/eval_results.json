@@ -1,0 +1,847 @@
+{
+  "generated_at": "2026-11-17 12:50:12",
+  "context": "kind-ai-agent-demo",
+  "kubectl_version": "v1.36.2",
+  "server_version": "v1.37.0",
+  "scenarios_ready_after_s": 13.397296900016954,
+  "namespaces": [
+    {
+      "namespace": "eval-s1",
+      "scenario": "CrashLoopBackOff (missing env var)",
+      "expected_category": "missing_env",
+      "category": "missing_env",
+      "correct": true,
+      "root_cause": "DATABASE_URL environment variable missing",
+      "confidence": 97,
+      "confidence_reasoning": [
+        "Deployment status shows unavailable replicas",
+        "Kubernetes events confirm the failure",
+        "Logs contain matching error lines",
+        "Pod state = Error",
+        "Logs name the missing variable(s): DATABASE_URL"
+      ],
+      "kubectl_commands": [
+        "kubectl --context kind-ai-agent-demo create secret generic payment-service-secrets -n eval-s1 --from-literal=DATABASE_URL=<value>",
+        "kubectl --context kind-ai-agent-demo set env deployment/payment-service -n eval-s1 --from=secret/payment-service-secrets",
+        "kubectl --context kind-ai-agent-demo rollout status deployment/payment-service -n eval-s1"
+      ],
+      "yaml_patch": "env:\n  - name: DATABASE_URL\n    valueFrom:\n      secretKeyRef:\n        name: payment-service-secrets\n        key: DATABASE_URL",
+      "secondary_issues": [],
+      "signals": [
+        [
+          "missing_env",
+          "Deployment/payment-service",
+          [
+            "deployment",
+            "events",
+            "logs",
+            "pod_state"
+          ]
+        ]
+      ],
+      "source": "rule_based",
+      "explanation": "The container 'payment' in deployment/payment-service crashes at startup because the application requires DATABASE_URL, which is not defined in the pod spec. Kubernetes keeps restarting it, which produces CrashLoopBackOff.",
+      "evidence_summary": {
+        "total_pods": 1,
+        "unhealthy_pods": 1,
+        "warning_groups": 1,
+        "deployments": 1,
+        "unhealthy_deployments": 1,
+        "services": 0,
+        "service_issues": 0,
+        "dns_healthy": true,
+        "log_lines": [
+          "ERROR Required environment variable DATABASE_URL is not set",
+          "FATAL payment-service failed to start"
+        ]
+      },
+      "timing": {
+        "total_mean_s": 3.675570466662369,
+        "total_min_s": 3.6262351000041235,
+        "total_max_s": 3.7125150999927428,
+        "stages_mean_s": {
+          "pods": 0.43664403332513757,
+          "logs": 0.8040986666649891,
+          "events": 0.33983266666958417,
+          "deployments": 0.323825500003295,
+          "network": 0.9331023333458385,
+          "preflight": 0.836185433329471,
+          "reasoning": 0.0017487333388999104
+        },
+        "kubectl_calls": 11,
+        "kubectl_time_mean_s": 3.671198566657646
+      }
+    },
+    {
+      "namespace": "eval-s2",
+      "scenario": "ImagePullBackOff (wrong tag)",
+      "expected_category": "image_pull",
+      "category": "image_pull",
+      "correct": true,
+      "root_cause": "Invalid image or tag: nginx:1.99.99-doesnotexist",
+      "confidence": 96,
+      "confidence_reasoning": [
+        "Deployment status shows unavailable replicas",
+        "Kubernetes events confirm the failure",
+        "Pod state = ErrImagePull"
+      ],
+      "kubectl_commands": [
+        "kubectl --context kind-ai-agent-demo describe pod catalog-service-7488b8cc97-fb77z -n eval-s2",
+        "kubectl --context kind-ai-agent-demo set image deployment/catalog-service catalog=nginx:<valid-tag> -n eval-s2",
+        "kubectl --context kind-ai-agent-demo rollout status deployment/catalog-service -n eval-s2"
+      ],
+      "yaml_patch": "containers:\n  - name: catalog\n    image: nginx:<valid-tag>",
+      "secondary_issues": [],
+      "signals": [
+        [
+          "image_pull",
+          "Deployment/catalog-service",
+          [
+            "deployment",
+            "events",
+            "pod_state"
+          ]
+        ]
+      ],
+      "source": "rule_based",
+      "explanation": "The kubelet cannot pull image 'nginx:1.99.99-doesnotexist' for container 'catalog'. The tag does not exist, the repository name is wrong, or the registry requires credentials.",
+      "evidence_summary": {
+        "total_pods": 1,
+        "unhealthy_pods": 1,
+        "warning_groups": 1,
+        "deployments": 1,
+        "unhealthy_deployments": 1,
+        "services": 0,
+        "service_issues": 0,
+        "dns_healthy": true,
+        "log_lines": []
+      },
+      "timing": {
+        "total_mean_s": 2.8451242000058605,
+        "total_min_s": 2.5505201000196394,
+        "total_max_s": 3.044402400002582,
+        "stages_mean_s": {
+          "pods": 0.26872673332885216,
+          "logs": 1.130000843356053e-05,
+          "events": 0.30503329999434453,
+          "deployments": 0.41095369999917847,
+          "network": 0.851587766665034,
+          "preflight": 1.0083225000028808,
+          "reasoning": 0.00039003333464885753
+        },
+        "kubectl_calls": 9,
+        "kubectl_time_mean_s": 2.843088733342787
+      }
+    },
+    {
+      "namespace": "eval-s3",
+      "scenario": "OOMKilled (low memory limit)",
+      "expected_category": "oom_killed",
+      "category": "oom_killed",
+      "correct": true,
+      "root_cause": "Container exceeded memory limit (OOMKilled)",
+      "confidence": 97,
+      "confidence_reasoning": [
+        "Deployment status shows unavailable replicas",
+        "Kubernetes events confirm the failure",
+        "Pod state = OOMKilled",
+        "Restart count (3) confirms repeated failures"
+      ],
+      "kubectl_commands": [
+        "kubectl --context kind-ai-agent-demo set resources deployment/report-generator -n eval-s3 -c reports --limits=memory=256Mi --requests=memory=256Mi",
+        "kubectl --context kind-ai-agent-demo rollout status deployment/report-generator -n eval-s3",
+        "kubectl --context kind-ai-agent-demo top pod -n eval-s3"
+      ],
+      "yaml_patch": "resources:\n  requests:\n    memory: 256Mi\n  limits:\n    memory: 256Mi",
+      "secondary_issues": [],
+      "signals": [
+        [
+          "oom_killed",
+          "Deployment/report-generator",
+          [
+            "deployment",
+            "events",
+            "pod_state",
+            "restart_count"
+          ]
+        ]
+      ],
+      "source": "rule_based",
+      "explanation": "Container 'reports' used more memory than its limit (64Mi) and was killed by the kernel OOM killer.",
+      "evidence_summary": {
+        "total_pods": 1,
+        "unhealthy_pods": 1,
+        "warning_groups": 1,
+        "deployments": 1,
+        "unhealthy_deployments": 1,
+        "services": 0,
+        "service_issues": 0,
+        "dns_healthy": true,
+        "log_lines": []
+      },
+      "timing": {
+        "total_mean_s": 3.364003333331008,
+        "total_min_s": 3.1756719000113662,
+        "total_max_s": 3.514841099997284,
+        "stages_mean_s": {
+          "pods": 0.2898584999978387,
+          "logs": 0.5749206666660029,
+          "events": 0.344558033325787,
+          "deployments": 0.3732965666761932,
+          "network": 0.9219071000018934,
+          "preflight": 0.8590384999988601,
+          "reasoning": 0.0003122000004320095
+        },
+        "kubectl_calls": 11,
+        "kubectl_time_mean_s": 3.3620232000248507
+      }
+    },
+    {
+      "namespace": "eval-s4",
+      "scenario": "Service selector mismatch",
+      "expected_category": "selector_mismatch",
+      "category": "selector_mismatch",
+      "correct": true,
+      "root_cause": "Service selector does not match pod labels",
+      "confidence": 86,
+      "confidence_reasoning": [
+        "Service/network inspection confirms the issue"
+      ],
+      "kubectl_commands": [
+        "kubectl --context kind-ai-agent-demo get pods -n eval-s4 --show-labels",
+        "kubectl --context kind-ai-agent-demo patch service checkout -n eval-s4 -p '{\"spec\": {\"selector\": {\"app\": \"checkout\"}}}'",
+        "kubectl --context kind-ai-agent-demo get endpointslices -n eval-s4 -l kubernetes.io/service-name=checkout"
+      ],
+      "yaml_patch": "selector:\n  app: checkout",
+      "secondary_issues": [],
+      "signals": [
+        [
+          "selector_mismatch",
+          "Service/checkout",
+          [
+            "network"
+          ]
+        ]
+      ],
+      "source": "rule_based",
+      "explanation": "Service eval-s4/checkout selects {'app': 'checkout-svc'}, but no pod has those labels (pod checkout-66d4c588d7-2pg2m has {'app': {'service_wants': 'checkout-svc', 'pod_has': 'checkout'}}). The service therefore has no endpoints and traffic fails.",
+      "evidence_summary": {
+        "total_pods": 1,
+        "unhealthy_pods": 0,
+        "warning_groups": 1,
+        "deployments": 1,
+        "unhealthy_deployments": 0,
+        "services": 1,
+        "service_issues": 1,
+        "dns_healthy": true,
+        "log_lines": []
+      },
+      "timing": {
+        "total_mean_s": 2.5653426666685846,
+        "total_min_s": 2.507676100009121,
+        "total_max_s": 2.6117453000042588,
+        "stages_mean_s": {
+          "pods": 0.2766579333401751,
+          "logs": 1.1933317485575875e-05,
+          "events": 0.2942869999969844,
+          "deployments": 0.30519113333624165,
+          "network": 0.8656711666747773,
+          "preflight": 0.8230476666649338,
+          "reasoning": 0.00036279999767430127
+        },
+        "kubectl_calls": 9,
+        "kubectl_time_mean_s": 2.562972300016554
+      }
+    },
+    {
+      "namespace": "eval-healthy",
+      "scenario": "Healthy workload",
+      "expected_category": "healthy",
+      "category": "healthy",
+      "correct": true,
+      "root_cause": "No critical Kubernetes issues detected",
+      "confidence": 90,
+      "confidence_reasoning": [
+        "No unhealthy pods, deployments or services were detected"
+      ],
+      "kubectl_commands": [],
+      "yaml_patch": null,
+      "secondary_issues": [],
+      "signals": [],
+      "source": "healthy",
+      "explanation": "Cluster appears healthy. 2 of 2 pods are running normally and no deployment or service problems were found.",
+      "evidence_summary": {
+        "total_pods": 2,
+        "unhealthy_pods": 0,
+        "warning_groups": 1,
+        "deployments": 1,
+        "unhealthy_deployments": 0,
+        "services": 1,
+        "service_issues": 0,
+        "dns_healthy": true,
+        "log_lines": []
+      },
+      "timing": {
+        "total_mean_s": 2.623854666676683,
+        "total_min_s": 2.5086899000161793,
+        "total_max_s": 2.6830063000088558,
+        "stages_mean_s": {
+          "pods": 0.27117549999578233,
+          "logs": 8.833342387030521e-06,
+          "events": 0.3246654666727409,
+          "deployments": 0.33149936666207697,
+          "network": 0.8611988666622589,
+          "preflight": 0.8351440333450834,
+          "reasoning": 5.6566670536994934e-05
+        },
+        "kubectl_calls": 9,
+        "kubectl_time_mean_s": 2.6219224332890008
+      }
+    },
+    {
+      "namespace": "ai-agent-demo",
+      "scenario": "All four failures together",
+      "expected_category": "missing_env",
+      "category": "missing_env",
+      "correct": true,
+      "root_cause": "DATABASE_URL environment variable missing",
+      "confidence": 97,
+      "confidence_reasoning": [
+        "Deployment status shows unavailable replicas",
+        "Kubernetes events confirm the failure",
+        "Logs contain matching error lines",
+        "Pod state = CrashLoopBackOff",
+        "Restart count (50) confirms repeated failures",
+        "Logs name the missing variable(s): DATABASE_URL"
+      ],
+      "kubectl_commands": [
+        "kubectl --context kind-ai-agent-demo create secret generic payment-service-secrets -n ai-agent-demo --from-literal=DATABASE_URL=<value>",
+        "kubectl --context kind-ai-agent-demo set env deployment/payment-service -n ai-agent-demo --from=secret/payment-service-secrets",
+        "kubectl --context kind-ai-agent-demo rollout status deployment/payment-service -n ai-agent-demo"
+      ],
+      "yaml_patch": "env:\n  - name: DATABASE_URL\n    valueFrom:\n      secretKeyRef:\n        name: payment-service-secrets\n        key: DATABASE_URL",
+      "secondary_issues": [
+        "OOMKilled: Deployment ai-agent-demo/report-generator",
+        "ImagePullBackOff: Deployment ai-agent-demo/catalog-service",
+        "Service Selector Mismatch: Service ai-agent-demo/checkout"
+      ],
+      "signals": [
+        [
+          "missing_env",
+          "Deployment/payment-service",
+          [
+            "deployment",
+            "events",
+            "logs",
+            "pod_state",
+            "restart_count"
+          ]
+        ],
+        [
+          "oom_killed",
+          "Deployment/report-generator",
+          [
+            "deployment",
+            "events",
+            "pod_state",
+            "restart_count"
+          ]
+        ],
+        [
+          "image_pull",
+          "Deployment/catalog-service",
+          [
+            "deployment",
+            "events",
+            "pod_state"
+          ]
+        ],
+        [
+          "selector_mismatch",
+          "Service/checkout",
+          [
+            "network"
+          ]
+        ]
+      ],
+      "source": "rule_based",
+      "explanation": "The container 'payment' in deployment/payment-service crashes at startup because the application requires DATABASE_URL, which is not defined in the pod spec. Kubernetes keeps restarting it, which produces CrashLoopBackOff.",
+      "evidence_summary": {
+        "total_pods": 4,
+        "unhealthy_pods": 3,
+        "warning_groups": 4,
+        "deployments": 4,
+        "unhealthy_deployments": 3,
+        "services": 1,
+        "service_issues": 1,
+        "dns_healthy": true,
+        "log_lines": [
+          "ERROR Required environment variable DATABASE_URL is not set",
+          "FATAL payment-service failed to start"
+        ]
+      },
+      "timing": {
+        "total_mean_s": 3.2465635999978986,
+        "total_min_s": 3.16340200000559,
+        "total_max_s": 3.3802731999894604,
+        "stages_mean_s": {
+          "pods": 0.30071736667499255,
+          "logs": 0.7041280666696063,
+          "events": 0.30104503334344673,
+          "deployments": 0.2839397333348946,
+          "network": 0.8560166666672254,
+          "preflight": 0.7995440999996694,
+          "reasoning": 0.0009832666643584769
+        },
+        "kubectl_calls": 11,
+        "kubectl_time_mean_s": 3.242299599951366
+      }
+    },
+    {
+      "namespace": "all",
+      "scenario": "Whole cluster (all namespaces)",
+      "expected_category": null,
+      "category": "missing_env",
+      "correct": true,
+      "root_cause": "DATABASE_URL environment variable missing",
+      "confidence": 97,
+      "confidence_reasoning": [
+        "Deployment status shows unavailable replicas",
+        "Kubernetes events confirm the failure",
+        "Logs contain matching error lines",
+        "Pod state = Error",
+        "Restart count (51) confirms repeated failures",
+        "Logs name the missing variable(s): DATABASE_URL"
+      ],
+      "kubectl_commands": [
+        "kubectl --context kind-ai-agent-demo create secret generic payment-service-secrets -n ai-agent-demo --from-literal=DATABASE_URL=<value>",
+        "kubectl --context kind-ai-agent-demo set env deployment/payment-service -n ai-agent-demo --from=secret/payment-service-secrets",
+        "kubectl --context kind-ai-agent-demo rollout status deployment/payment-service -n ai-agent-demo"
+      ],
+      "yaml_patch": "env:\n  - name: DATABASE_URL\n    valueFrom:\n      secretKeyRef:\n        name: payment-service-secrets\n        key: DATABASE_URL",
+      "secondary_issues": [
+        "OOMKilled: Deployment ai-agent-demo/report-generator",
+        "OOMKilled: Deployment eval-s3/report-generator",
+        "Missing Environment Variable (CrashLoopBackOff): Deployment eval-s1/payment-service",
+        "ImagePullBackOff: Deployment eval-s2/catalog-service"
+      ],
+      "signals": [
+        [
+          "missing_env",
+          "Deployment/payment-service",
+          [
+            "deployment",
+            "events",
+            "logs",
+            "pod_state",
+            "restart_count"
+          ]
+        ],
+        [
+          "oom_killed",
+          "Deployment/report-generator",
+          [
+            "deployment",
+            "events",
+            "pod_state",
+            "restart_count"
+          ]
+        ],
+        [
+          "oom_killed",
+          "Deployment/report-generator",
+          [
+            "deployment",
+            "events",
+            "pod_state",
+            "restart_count"
+          ]
+        ],
+        [
+          "missing_env",
+          "Deployment/payment-service",
+          [
+            "events",
+            "logs",
+            "pod_state",
+            "restart_count"
+          ]
+        ],
+        [
+          "image_pull",
+          "Deployment/catalog-service",
+          [
+            "deployment",
+            "events",
+            "pod_state"
+          ]
+        ],
+        [
+          "image_pull",
+          "Deployment/catalog-service",
+          [
+            "deployment",
+            "events",
+            "pod_state"
+          ]
+        ],
+        [
+          "selector_mismatch",
+          "Service/checkout",
+          [
+            "network"
+          ]
+        ],
+        [
+          "selector_mismatch",
+          "Service/checkout",
+          [
+            "network"
+          ]
+        ]
+      ],
+      "source": "rule_based",
+      "explanation": "The container 'payment' in deployment/payment-service crashes at startup because the application requires DATABASE_URL, which is not defined in the pod spec. Kubernetes keeps restarting it, which produces CrashLoopBackOff.",
+      "evidence_summary": {
+        "total_pods": 19,
+        "unhealthy_pods": 6,
+        "warning_groups": 10,
+        "deployments": 11,
+        "unhealthy_deployments": 5,
+        "services": 5,
+        "service_issues": 2,
+        "dns_healthy": true,
+        "log_lines": [
+          "ERROR Required environment variable DATABASE_URL is not set",
+          "FATAL payment-service failed to start",
+          "ERROR Required environment variable DATABASE_URL is not set",
+          "FATAL payment-service failed to start"
+        ]
+      },
+      "timing": {
+        "total_mean_s": 4.519188533333363,
+        "total_min_s": 4.441230099997483,
+        "total_max_s": 4.589009299990721,
+        "stages_mean_s": {
+          "pods": 0.3213160333301251,
+          "logs": 2.176490699998491,
+          "events": 0.33830296667292714,
+          "deployments": 0.2656248000081784,
+          "network": 0.8728844666717729,
+          "preflight": 0.5427391666647358,
+          "reasoning": 0.001403399995372941
+        },
+        "kubectl_calls": 15,
+        "kubectl_time_mean_s": 4.5105249666473055
+      }
+    }
+  ],
+  "llm_cases": [
+    {
+      "case": "Valid JSON answer (in a ```json fence)",
+      "source": "ai",
+      "root_cause": "DATABASE_URL environment variable missing",
+      "category": "missing_env",
+      "confidence": 94,
+      "commands": 2,
+      "warnings": [],
+      "prompt_chars": 16324,
+      "secret_in_prompt": false
+    },
+    {
+      "case": "LLM answer with a different category",
+      "source": "ai",
+      "root_cause": "Container keeps crashing",
+      "category": "crash_loop",
+      "confidence": 87,
+      "commands": 2,
+      "warnings": [],
+      "prompt_chars": 16324,
+      "secret_in_prompt": false
+    },
+    {
+      "case": "LLM says no issue",
+      "source": "rule_based",
+      "root_cause": "DATABASE_URL environment variable missing",
+      "category": "missing_env",
+      "confidence": 97,
+      "commands": 3,
+      "warnings": [
+        "The AI did not confirm an issue; showing the rule-based finding."
+      ],
+      "prompt_chars": 16324,
+      "secret_in_prompt": false
+    },
+    {
+      "case": "Unparseable answer",
+      "source": "rule_based",
+      "root_cause": "DATABASE_URL environment variable missing",
+      "category": "missing_env",
+      "confidence": 97,
+      "commands": 3,
+      "warnings": [
+        "The AI answer could not be parsed. Showing rule-based diagnosis."
+      ],
+      "prompt_chars": 16324,
+      "secret_in_prompt": false
+    },
+    {
+      "case": "Rate limited (HTTP 429 after retries)",
+      "source": "rule_based",
+      "root_cause": "DATABASE_URL environment variable missing",
+      "category": "missing_env",
+      "confidence": 97,
+      "commands": 3,
+      "warnings": [
+        "AI reasoning unavailable (OpenRouter rate limit reached). Showing rule-based diagnosis. Wait a moment and retry."
+      ],
+      "prompt_chars": 16324,
+      "secret_in_prompt": false
+    },
+    {
+      "case": "No API key configured",
+      "source": "rule_based",
+      "root_cause": "DATABASE_URL environment variable missing",
+      "category": "missing_env",
+      "confidence": 97,
+      "commands": 3,
+      "warnings": [
+        "AI reasoning unavailable (OPENROUTER_API_KEY is not configured). Showing rule-based diagnosis. Set OPENROUTER_API_KEY in backend/.env to enable AI reasoning."
+      ],
+      "prompt_chars": 16324,
+      "secret_in_prompt": false
+    }
+  ],
+  "redaction": {
+    "input": [
+      "2026-11-16 INFO Starting payment-service v1.4",
+      "2026-11-16 ERROR Required environment variable DATABASE_URL is not set",
+      "Traceback (most recent call last):",
+      "KeyError: 'DATABASE_URL'",
+      "connecting to postgres://admin:s3cr3t@db:5432/app failed: connection refused",
+      "FATAL login failed password=hunter2 token: abc123"
+    ],
+    "relevant": [
+      "2026-11-16 ERROR Required environment variable DATABASE_URL is not set",
+      "Traceback (most recent call last):",
+      "KeyError: 'DATABASE_URL'",
+      "connecting to postgres://admin:***@db:5432/app failed: connection refused",
+      "FATAL login failed password=*** token: ***"
+    ],
+    "categories": [
+      "connection_failure",
+      "exception",
+      "missing_env"
+    ],
+    "redacted_examples": [
+      "connecting to postgres://admin:***@db:5432/app failed: connection refused",
+      "FATAL login failed password=*** token: ***"
+    ]
+  },
+  "errors": [
+    {
+      "mode": "health",
+      "status": 200,
+      "seconds": 0.12,
+      "body": {
+        "status": "healthy",
+        "service": "ai-kubernetes-agent"
+      }
+    },
+    {
+      "mode": "clusters",
+      "status": 200,
+      "seconds": 0.54,
+      "body": {
+        "status": "success",
+        "clusters": [
+          {
+            "name": "kind-ai-agent-demo",
+            "status": "reachable",
+            "server_version": "v1.37.0",
+            "error": null
+          },
+          {
+            "name": "offline-cluster",
+            "status": "unreachable",
+            "server_version": null,
+            "error": "Unable to connect to the server: dial tcp 127.0.0.1:6553: connectex: No connection could be made because the target machine actively refused it."
+          }
+        ]
+      }
+    },
+    {
+      "mode": "missing_kubeconfig",
+      "status": 503,
+      "seconds": 0.08,
+      "body": {
+        "status": "error",
+        "error": {
+          "code": "kubeconfig_missing",
+          "title": "Kubeconfig not found",
+          "message": "No kubeconfig file was found at 'C:\\Users\\DELL\\AppData\\Local\\Temp\\tmpoa7egl0_\\config.missing'.",
+          "hints": [
+            "Set KUBECONFIG_PATH in backend/.env to your kubeconfig file",
+            "Or create a local cluster (kind, minikube, Docker Desktop) so ~/.kube/config exists",
+            "When running in Docker, mount your kubeconfig into the backend container"
+          ]
+        }
+      }
+    },
+    {
+      "mode": "unreachable",
+      "status": 503,
+      "seconds": 0.76,
+      "body": {
+        "status": "error",
+        "error": {
+          "code": "cluster_unreachable",
+          "title": "Unable to connect to Kubernetes cluster",
+          "message": "Unable to connect to Kubernetes cluster 'offline-cluster'. (Unable to connect to the server: dial tcp 127.0.0.1:6553: connectex: No connection could be made because the target machine actively refused it.)",
+          "hints": [
+            "kubeconfig path",
+            "cluster access (is the cluster running?)",
+            "kubectl permissions"
+          ]
+        }
+      }
+    },
+    {
+      "mode": "unknown_context",
+      "status": 404,
+      "seconds": 0.36,
+      "body": {
+        "status": "error",
+        "error": {
+          "code": "unknown_context",
+          "title": "Unknown cluster",
+          "message": "The context 'no-such-cluster' does not exist in your kubeconfig.",
+          "hints": [
+            "Refresh the cluster list and pick one of the listed clusters"
+          ]
+        }
+      }
+    },
+    {
+      "mode": "bad_namespace_name",
+      "status": 422,
+      "seconds": 0.07,
+      "body": {
+        "status": "error",
+        "error": {
+          "code": "invalid_request",
+          "title": "Invalid request",
+          "message": "namespace: Value error, namespace must be a valid Kubernetes namespace name",
+          "hints": []
+        }
+      }
+    },
+    {
+      "mode": "missing_namespace",
+      "status": 404,
+      "seconds": 0.92,
+      "body": {
+        "status": "error",
+        "error": {
+          "code": "namespace_not_found",
+          "title": "Namespace not found",
+          "message": "Namespace 'ghost' does not exist in cluster 'kind-ai-agent-demo'.",
+          "hints": [
+            "Pick 'All namespaces' or an existing namespace"
+          ]
+        }
+      }
+    }
+  ],
+  "code": {
+    "backend/app": {
+      "files": 34,
+      "lines": 3166,
+      "per_file": {
+        "backend/app/__init__.py": 0,
+        "backend/app/ai/__init__.py": 1,
+        "backend/app/ai/agent.py": 177,
+        "backend/app/ai/categories.py": 65,
+        "backend/app/ai/confidence.py": 65,
+        "backend/app/ai/fix_recommender.py": 292,
+        "backend/app/ai/llm_client.py": 123,
+        "backend/app/ai/prompt_builder.py": 95,
+        "backend/app/ai/root_cause_analyzer.py": 285,
+        "backend/app/api/__init__.py": 0,
+        "backend/app/api/clusters.py": 31,
+        "backend/app/api/deps.py": 16,
+        "backend/app/api/health.py": 22,
+        "backend/app/api/investigate.py": 135,
+        "backend/app/core/__init__.py": 0,
+        "backend/app/core/config.py": 58,
+        "backend/app/core/errors.py": 140,
+        "backend/app/core/logging.py": 17,
+        "backend/app/kubernetes/__init__.py": 5,
+        "backend/app/kubernetes/cluster_manager.py": 107,
+        "backend/app/kubernetes/deployment_inspector.py": 81,
+        "backend/app/kubernetes/events_analyzer.py": 109,
+        "backend/app/kubernetes/kubectl.py": 200,
+        "backend/app/kubernetes/logs_collector.py": 148,
+        "backend/app/kubernetes/network_inspector.py": 198,
+        "backend/app/kubernetes/pod_inspector.py": 238,
+        "backend/app/kubernetes/utils.py": 66,
+        "backend/app/main.py": 61,
+        "backend/app/models/__init__.py": 0,
+        "backend/app/models/schemas.py": 44,
+        "backend/app/services/__init__.py": 0,
+        "backend/app/services/insforge.py": 175,
+        "backend/app/services/investigation_service.py": 128,
+        "backend/app/services/progress.py": 84
+      }
+    },
+    "frontend/src": {
+      "files": 24,
+      "lines": 2190,
+      "per_file": {
+        "frontend/src/app/globals.css": 10,
+        "frontend/src/app/layout.tsx": 30,
+        "frontend/src/app/login/page.tsx": 5,
+        "frontend/src/app/page.tsx": 5,
+        "frontend/src/components/ClusterPanel.tsx": 142,
+        "frontend/src/components/Dashboard.tsx": 189,
+        "frontend/src/components/DiagnosisCard.tsx": 334,
+        "frontend/src/components/EmptyState.tsx": 34,
+        "frontend/src/components/ErrorAlert.tsx": 26,
+        "frontend/src/components/EvidenceSummary.tsx": 67,
+        "frontend/src/components/Header.tsx": 65,
+        "frontend/src/components/HistoryTable.tsx": 107,
+        "frontend/src/components/InvestigationProgress.tsx": 148,
+        "frontend/src/components/LoginForm.tsx": 108,
+        "frontend/src/components/Providers.tsx": 17,
+        "frontend/src/components/ui.tsx": 238,
+        "frontend/src/hooks/useAuth.tsx": 115,
+        "frontend/src/hooks/useClusters.ts": 36,
+        "frontend/src/hooks/useInvestigation.ts": 111,
+        "frontend/src/lib/format.ts": 80,
+        "frontend/src/services/api.ts": 98,
+        "frontend/src/services/insforge.ts": 29,
+        "frontend/src/services/realtime.ts": 77,
+        "frontend/src/types/index.ts": 119
+      }
+    },
+    "k8s-scenarios": {
+      "files": 6,
+      "lines": 169,
+      "per_file": {
+        "k8s-scenarios/00-namespace.yaml": 6,
+        "k8s-scenarios/01-crashloop-missing-env.yaml": 41,
+        "k8s-scenarios/02-imagepull-wrong-tag.yaml": 31,
+        "k8s-scenarios/03-oomkilled-low-memory.yaml": 31,
+        "k8s-scenarios/04-service-selector-mismatch.yaml": 48,
+        "k8s-scenarios/kind-cluster.yaml": 12
+      }
+    },
+    "migrations": {
+      "files": 1,
+      "lines": 108,
+      "per_file": {
+        "migrations/20261116000000_create-investigations.sql": 108
+      }
+    }
+  }
+}
